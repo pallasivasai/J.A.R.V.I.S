@@ -1,0 +1,32 @@
+name: Import Mark-LVII source files
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/import-mark-lvii.yml"
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out destination repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Import complete source tree without forking
+        run: |
+          git clone --depth 1 https://github.com/FatihMakes/Mark-LVII.git /tmp/mark-lvii
+          mkdir -p upstream-mark-lvii
+          cp -a /tmp/mark-lvii/. upstream-mark-lvii/
+          rm -rf upstream-mark-lvii/.git
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add upstream-mark-lvii
+          if git diff --cached --quiet; then
+            echo "No changes to import."
+            exit 0
+          fi
+          git commit -m "Import all Mark-LVII source files without forking"
+          git push origin HEAD:main
