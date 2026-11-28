@@ -21,7 +21,7 @@ on:
       - ".github/workflows/build-windows-exe.yml"
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build-windows:
@@ -55,7 +55,7 @@ jobs:
       - name: Build standalone executable
         shell: pwsh
         run: |
-          $args = @(
+          $pyinstallerArgs = @(
             "--noconfirm",
             "--clean",
             "--windowed",
@@ -91,7 +91,7 @@ jobs:
             "--collect-all", "playwright",
             "main.py"
           )
-          python -m PyInstaller @args
+          python -m PyInstaller @pyinstallerArgs
 
       - name: Verify executable exists
         shell: pwsh
@@ -102,10 +102,30 @@ jobs:
           }
           Get-Item $exe | Format-List FullName, Length, LastWriteTime
 
-      - name: Upload Windows executable
+      - name: Package public download
+        shell: pwsh
+        run: Compress-Archive -Path "dist/JARVIS/*" -DestinationPath "dist/JARVIS-Windows-Executable.zip" -Force
+
+      - name: Upload Windows executable artifact
         uses: actions/upload-artifact@v4
         with:
           name: JARVIS-Windows-Executable
           path: dist/JARVIS/
           if-no-files-found: error
           retention-days: 30
+
+      - name: Publish public download release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: jarvis-windows-latest
+          name: J.A.R.V.I.S Windows Build (Latest)
+          body: |
+            Latest Windows executable build of J.A.R.V.I.S.
+
+            Download the ZIP, extract it, and run JARVIS.exe.
+            This is a packaged build of the existing source; no application source files are changed by the build workflow.
+          files: dist/JARVIS-Windows-Executable.zip
+          overwrite_files: true
+          prerelease: true
+          make_latest: false
+          fail_on_unmatched_files: true
