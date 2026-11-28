@@ -1,0 +1,111 @@
+name: Build J.A.R.V.I.S Windows Executable
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "**.py"
+      - "requirements.txt"
+      - "config/**"
+      - "core/**"
+      - "actions/**"
+      - "agents/**"
+      - "gui/**"
+      - "memory/**"
+      - "plugins/**"
+      - "providers/**"
+      - "dashboard/**"
+      - "ui.py"
+      - "setup.py"
+      - ".github/workflows/build-windows-exe.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    timeout-minutes: 90
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - name: Upgrade packaging tools
+        run: python -m pip install --upgrade pip setuptools wheel
+
+      - name: Install project dependencies
+        run: python -m pip install -r requirements.txt
+
+      - name: Install PyInstaller
+        run: python -m pip install pyinstaller
+
+      - name: Install Playwright browser runtime
+        run: python -m playwright install chromium
+        continue-on-error: true
+
+      - name: Build standalone executable
+        shell: pwsh
+        run: |
+          $args = @(
+            "--noconfirm",
+            "--clean",
+            "--windowed",
+            "--name", "JARVIS",
+            "--icon", "config/jarvis.ico",
+            "--add-data", "config;config",
+            "--add-data", "core;core",
+            "--add-data", "actions;actions",
+            "--add-data", "agents;agents",
+            "--add-data", "gui;gui",
+            "--add-data", "memory;memory",
+            "--add-data", "plugins;plugins",
+            "--add-data", "providers;providers",
+            "--add-data", "dashboard;dashboard",
+            "--hidden-import", "PyQt6",
+            "--hidden-import", "sounddevice",
+            "--hidden-import", "win32com.client",
+            "--hidden-import", "pythoncom",
+            "--hidden-import", "pywintypes",
+            "--hidden-import", "uvicorn.logging",
+            "--hidden-import", "uvicorn.loops",
+            "--hidden-import", "uvicorn.loops.auto",
+            "--hidden-import", "uvicorn.protocols",
+            "--hidden-import", "uvicorn.protocols.http",
+            "--hidden-import", "uvicorn.protocols.websockets",
+            "--hidden-import", "uvicorn.lifespan",
+            "--collect-all", "PyQt6",
+            "--collect-all", "google.genai",
+            "--collect-all", "certifi",
+            "--collect-all", "cv2",
+            "--collect-all", "qrcode",
+            "--collect-all", "pynvml",
+            "--collect-all", "playwright",
+            "main.py"
+          )
+          python -m PyInstaller @args
+
+      - name: Verify executable exists
+        shell: pwsh
+        run: |
+          $exe = "dist/JARVIS/JARVIS.exe"
+          if (!(Test-Path $exe)) {
+            throw "Build failed: $exe was not generated."
+          }
+          Get-Item $exe | Format-List FullName, Length, LastWriteTime
+
+      - name: Upload Windows executable
+        uses: actions/upload-artifact@v4
+        with:
+          name: JARVIS-Windows-Executable
+          path: dist/JARVIS/
+          if-no-files-found: error
+          retention-days: 30
